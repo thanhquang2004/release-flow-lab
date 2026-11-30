@@ -1,0 +1,65 @@
+# The same release flow in GitLab CI, for comparison with .github/workflows/deploy.yml.
+# Copy to the root of a GitLab project to use it. See docs/GITLAB.md.
+# The deploy step only prints; replace it with your real target (a static host, a bucket, a server).
+
+stages:
+  - check
+  - build
+  - deploy
+
+variables:
+  GIT_DEPTH: 0 # the tags must be here for the check
+
+.release_rules: &release_rules
+  - if: $CI_COMMIT_BRANCH == "staging" || $CI_COMMIT_BRANCH == "production"
+
+tag-check:
+  stage: check
+  image: alpine:3.20
+  before_script:
+    - apk add --no-cache bash git
+  script:
+    - VERSION=$(bash scripts/tag-check.sh "$CI_COMMIT_BRANCH")
+    - echo "VERSION=$VERSION" > version.env
+  artifacts:
+    reports:
+      dotenv: version.env
+  rules: *release_rules
+
+build:
+  stage: build
+  image: node:20-alpine
+  script:
+    - export APP_ENV="$CI_COMMIT_BRANCH" APP_COMMIT="$CI_COMMIT_SHA" APP_COMMIT_URL="$CI_PROJECT_URL/-/commit/$CI_COMMIT_SHA"
+    - export APP_VERSION="${VERSION:-develop-$CI_COMMIT_SHORT_SHA}"
+    - npm test
+    - npm run build
+  artifacts:
+    paths: [dist/]
+    expire_in: 30 days
+  rules:
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - *release_rules
+
+deploy-develop:
+  stage: deploy
+  image: alpine:3.20
+  environment:
+    name: develop
+  script:
+    - echo "Deploy dist/ to develop"
+  rules:
+    - if: $CI_COMMIT_BRANCH == "develop"
+
+# Manual and blocking: the pipeline shows "blocked" until someone clicks Deploy.
+deploy-release:
+  stage: deploy
+  image: alpine:3.20
+  environment:
+    name: $CI_COMMIT_BRANCH
+  script:
+    - echo "Deploy dist/ ($VERSION) to $CI_COMMIT_BRANCH"
+  rules:
+    - if: $CI_COMMIT_BRANCH == "staging" || $CI_COMMIT_BRANCH == "production"
+      when: manual
+      allow_failure: false

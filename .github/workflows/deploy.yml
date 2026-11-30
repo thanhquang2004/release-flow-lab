@@ -1,0 +1,142 @@
+# One pipeline for all three environments. The branch that was pushed is the environment:
+#   develop    → deploys at once
+#   staging    → needs a v*-staging tag on the commit, then waits for approval
+#   production → needs a v*-prod and a v*-staging tag on the commit, then waits for approval
+# Approval comes from the GitHub Environment's "Required reviewers" (Settings > Environments).
+# Each environment is a folder on the gh-pages branch: https://<owner>.github.io/<repo>/<env>/
+name: Deploy
+
+on:
+  push:
+    branches: [develop, staging, production]
+
+permissions:
+  contents: read
+
+# A newer push to the same branch waits for the running one instead of cancelling it.
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  ENV_NAME: ${{ github.ref_name }}
+
+jobs:
+  check:
+    name: Tag check
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the tags must be here for the check
+      - id: version
+        name: Find the version
+        run: |
+          if [ "$ENV_NAME" = develop ]; then
+            version="develop-${GITHUB_SHA::7}"
+          else
+            version=$(bash scripts/tag-check.sh "$ENV_NAME")
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "### $ENV_NAME: \`$version\`" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: Build
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm test
+      - run: npm run build
+        env:
+          APP_ENV: ${{ env.ENV_NAME }}
+          APP_VERSION: ${{ needs.check.outputs.version }}
+          APP_COMMIT: ${{ github.sha }}
+          APP_COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: dist/
+          retention-days: 30
+
+  ready:
+    name: Notify ready
+    needs: [check, build]
+    if: github.ref_name != 'develop'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post "ready to deploy"
+        env:
+          CHAT_WEBHOOK_URL: ${{ secrets.CHAT_WEBHOOK_URL }}
+          MESSAGE: "⏳ ${{ github.ref_name }} ${{ needs.check.outputs.version }} is built and waits for approval: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        run: |
+          echo "$MESSAGE" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$CHAT_WEBHOOK_URL" ]; then
+            jq -n --arg m "$MESSAGE" '{text: $m, content: $m}' |
+              curl -sS --fail-with-body -H 'Content-Type: application/json' -d @- "$CHAT_WEBHOOK_URL"
+          fi
+
+  deploy:
+    name: Deploy
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ github.ref_name }}
+      url: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/${{ github.ref_name }}/
+    permissions:
+      contents: write # push to gh-pages
+    # Deploys of different environments all write gh-pages, so they take turns.
+    concurrency:
+      group: gh-pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: pages
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: site
+      - name: Publish to gh-pages/${{ env.ENV_NAME }}
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          rm -rf "pages/$ENV_NAME"
+          mkdir -p "pages/$ENV_NAME"
+          cp -R site/. "pages/$ENV_NAME/"
+          cd pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Deploy $ENV_NAME $VERSION" || echo "Nothing changed."
+          git push origin gh-pages
+
+  notify:
+    name: Notify result
+    needs: [check, build, deploy]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post the result
+        env:
+          CHAT_WEBHOOK_URL: ${{ secrets.CHAT_WEBHOOK_URL }}
+          RESULT: ${{ needs.deploy.result }}
+          VERSION: ${{ needs.check.outputs.version }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$RESULT" = success ]; then
+            message="✅ $ENV_NAME now runs $VERSION"
+          else
+            message="❌ $ENV_NAME deploy did not happen (check: ${{ needs.check.result }}, build: ${{ needs.build.result }}, deploy: $RESULT): $RUN_URL"
+          fi
+          echo "$message" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$CHAT_WEBHOOK_URL" ]; then
+            jq -n --arg m "$message" '{text: $m, content: $m}' |
+              curl -sS --fail-with-body -H 'Content-Type: application/json' -d @- "$CHAT_WEBHOOK_URL"
+          fi

@@ -1,0 +1,16 @@
+{
+  "name": "release-flow-lab",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Practice a tag-based release flow: develop, staging and production, with tags as versions.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/preview.mjs",
+    "test": "node --test"
+  },
+  "license": "MIT"
+}

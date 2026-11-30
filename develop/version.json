@@ -1,0 +1,10 @@
+{
+  "env": "develop",
+  "version": "develop-571be41",
+  "commit": "571be41775ea65bd79cf8530d0203a0a61ca8f83",
+  "commitUrl": "https://github.com/thanhquang2004/release-flow-lab/commit/571be41775ea65bd79cf8530d0203a0a61ca8f83",
+  "builtAt": "2026-11-30T10:30:03.848Z",
+  "features": [
+    "Home page"
+  ]
+}

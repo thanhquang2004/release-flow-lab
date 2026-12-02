@@ -1,11 +1,12 @@
 {
   "env": "develop",
-  "version": "develop-a069051",
-  "commit": "a06905171cb35bb64a5736ec96eab529c879b9c7",
-  "commitUrl": "https://github.com/thanhquang2004/release-flow-lab/commit/a06905171cb35bb64a5736ec96eab529c879b9c7",
-  "builtAt": "2026-12-01T03:54:19.941Z",
+  "version": "develop-036758a",
+  "commit": "036758ad6bc38aa67dacffa3ca5390a3e058857e",
+  "commitUrl": "https://github.com/thanhquang2004/release-flow-lab/commit/036758ad6bc38aa67dacffa3ca5390a3e058857e",
+  "builtAt": "2026-12-02T09:44:22.796Z",
   "features": [
     "Home page",
-    "Login"
+    "Login",
+    "Reports (unfinished)"
   ]
 }

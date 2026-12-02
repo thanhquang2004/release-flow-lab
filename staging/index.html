@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Release Flow Lab · staging</title>
+    <meta name="description" content="Which version runs in develop, staging and production." />
+    <style>
+      :root {
+        --bg: #f6f7fb;
+        --surface: #ffffff;
+        --surface-2: #f1f3f8;
+        --text: #12141a;
+        --muted: #646b7a;
+        --faint: #9aa1b0;
+        --border: #e3e6ee;
+        --shadow: 0 1px 2px rgb(16 24 40 / 4%), 0 8px 24px -12px rgb(16 24 40 / 18%);
+        --develop: #6366f1;
+        --staging: #f59e0b;
+        --production: #10b981;
+        --local: #64748b;
+        --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+        --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b0d12;
+          --surface: #13161e;
+          --surface-2: #1a1e28;
+          --text: #eef0f5;
+          --muted: #a2a9b8;
+          --faint: #6b7385;
+          --border: #262b37;
+          --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px -16px rgb(0 0 0 / 70%);
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: var(--sans);
+        color: var(--text);
+        background: var(--bg);
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0 0 auto;
+        height: 420px;
+        background: radial-gradient(60% 100% at 50% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent);
+        pointer-events: none;
+        z-index: -1;
+      }
+      a {
+        color: inherit;
+      }
+      .wrap {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 24px 20px 64px;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 40px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+      .logo {
+        display: grid;
+        grid-template-columns: repeat(3, 6px);
+        gap: 3px;
+        align-items: end;
+      }
+      .logo i {
+        display: block;
+        width: 6px;
+        border-radius: 2px;
+      }
+      .logo i:nth-child(1) {
+        height: 8px;
+        background: var(--develop);
+      }
+      .logo i:nth-child(2) {
+        height: 13px;
+        background: var(--staging);
+      }
+      .logo i:nth-child(3) {
+        height: 18px;
+        background: var(--production);
+      }
+      .here {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 12px 6px 10px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: var(--surface);
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .here b {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--c, var(--accent));
+        box-shadow: 0 0 0 4px color-mix(in srgb, var(--c, var(--accent)) 20%, transparent);
+        flex: none;
+      }
+      .hero {
+        display: grid;
+        gap: 18px;
+        margin-bottom: 48px;
+      }
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--accent);
+      }
+      .version {
+        margin: 0;
+        font-family: var(--mono);
+        font-size: clamp(32px, 6vw, 56px);
+        font-weight: 600;
+        letter-spacing: -0.03em;
+        line-height: 1.05;
+        overflow-wrap: break-word;
+      }
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        border-radius: 10px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        font-size: 14px;
+        color: var(--muted);
+        text-decoration: none;
+      }
+      .chip strong {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .chip code {
+        font-family: var(--mono);
+        color: var(--text);
+      }
+      a.chip:hover {
+        border-color: var(--accent);
+      }
+      .chip svg {
+        width: 16px;
+        height: 16px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+      h2 {
+        font-size: 13px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+        margin: 0 0 16px;
+      }
+      .flow {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr auto 1fr;
+        align-items: stretch;
+        margin-bottom: 48px;
+      }
+      .stage {
+        --c: var(--local);
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding: 20px;
+        border-radius: 16px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow);
+        min-width: 0;
+      }
+      .stage::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 auto;
+        height: 4px;
+        border-radius: 16px 16px 0 0;
+        background: var(--c);
+      }
+      .stage.current {
+        border-color: var(--c);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent), var(--shadow);
+      }
+      .stage.empty {
+        background: transparent;
+        box-shadow: none;
+        border-style: dashed;
+      }
+      .stage.empty::before {
+        opacity: 0.35;
+      }
+      .stage-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .stage-name {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 650;
+        text-transform: capitalize;
+      }
+      .tag-here {
+        white-space: nowrap;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        padding: 3px 8px;
+        border-radius: 999px;
+        color: var(--c);
+        background: color-mix(in srgb, var(--c) 14%, transparent);
+      }
+      .stage-version {
+        font-family: var(--mono);
+        font-size: 16px;
+        font-weight: 600;
+        overflow-wrap: break-word;
+      }
+      .rows {
+        display: grid;
+        gap: 6px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .rows div {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .rows dd,
+      .rows code {
+        margin: 0;
+        color: var(--text);
+        font-family: var(--mono);
+      }
+      .pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: auto;
+      }
+      .pill {
+        font-size: 12px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: var(--surface-2);
+        color: var(--muted);
+        border: 1px solid transparent;
+      }
+      .pill.new {
+        color: var(--c);
+        border-color: color-mix(in srgb, var(--c) 40%, transparent);
+        background: color-mix(in srgb, var(--c) 10%, transparent);
+      }
+      .empty-note {
+        color: var(--faint);
+        font-size: 14px;
+      }
+      .link {
+        display: grid;
+        place-items: center;
+        width: 112px;
+        padding: 0 8px;
+      }
+      .link-inner {
+        display: grid;
+        justify-items: center;
+        gap: 8px;
+        text-align: center;
+      }
+      .arrow {
+        width: 100%;
+        height: 14px;
+        color: var(--faint);
+      }
+      .arrow line {
+        stroke: currentColor;
+        stroke-width: 1.5;
+        stroke-dasharray: 4 4;
+        animation: flow 1.2s linear infinite;
+      }
+      .arrow path {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      @keyframes flow {
+        to {
+          stroke-dashoffset: -8;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .arrow line {
+          animation: none;
+        }
+      }
+      .link-label {
+        font-size: 12px;
+        line-height: 1.35;
+        color: var(--muted);
+      }
+      .link-label.ok {
+        color: var(--production);
+      }
+      .link-label.warn {
+        color: var(--staging);
+      }
+      .panel {
+        padding: 20px;
+        border-radius: 16px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow);
+      }
+      .features {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .features li {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        border-radius: 10px;
+        background: var(--surface-2);
+        font-size: 14px;
+      }
+      .features li::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+      footer {
+        margin-top: 40px;
+        font-size: 13px;
+        color: var(--faint);
+        text-align: center;
+      }
+      footer code {
+        font-family: var(--mono);
+      }
+      @media (max-width: 900px) {
+        .flow {
+          grid-template-columns: 1fr;
+        }
+        .link {
+          width: auto;
+          padding: 6px 0;
+        }
+        .link-inner {
+          grid-template-columns: auto auto;
+          align-items: center;
+          gap: 10px;
+        }
+        .arrow {
+          display: none;
+        }
+        .link-inner::before {
+          content: "";
+          width: 1.5px;
+          height: 28px;
+          background: repeating-linear-gradient(var(--faint) 0 4px, transparent 4px 8px);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <div class="brand">
+          <span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>
+          Release Flow Lab
+        </div>
+        <div class="here"><span class="dot"></span><span>You are on <b id="here-env"></b></span></div>
+      </header>
+
+      <section class="hero" aria-labelledby="hero-version">
+        <span class="eyebrow"><span class="dot"></span><span id="hero-env"></span></span>
+        <h1 class="version" id="hero-version"></h1>
+        <div class="meta" id="hero-meta"></div>
+      </section>
+
+      <h2>Release flow</h2>
+      <section class="flow" id="flow" aria-label="Release flow"></section>
+
+      <h2>Features in this build</h2>
+      <section class="panel">
+        <ul class="features" id="features"></ul>
+      </section>
+
+      <footer>
+        Every environment reads the others' <code>version.json</code>. Tags name versions; the
+        <code>staging</code> and <code>production</code> branches point at them.
+      </footer>
+    </div>
+
+    <noscript>This page needs JavaScript to draw the release flow.</noscript>
+    <script id="build" type="application/json">{"env":"staging","version":"v1.0.0-rc.1-staging","commit":"a06905171cb35bb64a5736ec96eab529c879b9c7","commitUrl":"https://github.com/thanhquang2004/release-flow-lab/commit/a06905171cb35bb64a5736ec96eab529c879b9c7","builtAt":"2026-12-02T08:48:04.383Z","features":["Home page","Login"]}</script>
+    <script>
+      const ENVS = ["develop", "staging", "production"];
+      const me = JSON.parse(document.getElementById("build").textContent);
+      const $ = (id) => document.getElementById(id);
+      const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+      const color = (env) => `var(--${ENVS.includes(env) ? env : "local"})`;
+      const short = (sha) => (sha || "").slice(0, 7) || "—";
+
+      const icon = {
+        commit: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M3 12h5.5M15.5 12H21"/></svg>',
+        clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+        tag: '<svg viewBox="0 0 24 24"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>',
+      };
+
+      function ago(iso) {
+        const s = (new Date(iso) - Date.now()) / 1000;
+        const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+        const steps = [
+          [60, "second"],
+          [60, "minute"],
+          [24, "hour"],
+          [30, "day"],
+          [12, "month"],
+          [Infinity, "year"],
+        ];
+        let v = s;
+        for (const [n, unit] of steps) {
+          if (Math.abs(v) < n) return rtf.format(Math.round(v), unit);
+          v /= n;
+        }
+      }
+
+      function commitChip(b) {
+        const inner = `${icon.commit}<span>commit</span><code>${esc(short(b.commit))}</code>`;
+        return b.commitUrl
+          ? `<a class="chip" href="${esc(b.commitUrl)}" target="_blank" rel="noopener">${inner}</a>`
+          : `<span class="chip">${inner}</span>`;
+      }
+
+      function renderHero() {
+        document.documentElement.style.setProperty("--accent", color(me.env));
+        $("here-env").textContent = me.env;
+        $("hero-env").textContent = me.env;
+        $("hero-version").textContent = me.version;
+        $("hero-meta").innerHTML = [
+          `<span class="chip">${icon.tag}<span>environment</span><strong>${esc(me.env)}</strong></span>`,
+          commitChip(me),
+          `<span class="chip" title="${esc(new Date(me.builtAt).toLocaleString())}">${icon.clock}<span>built</span><strong>${esc(ago(me.builtAt))}</strong></span>`,
+        ].join("");
+        $("features").innerHTML = me.features.map((f) => `<li>${esc(f)}</li>`).join("");
+      }
+
+      function stageCard(env, b, next) {
+        const current = env === me.env ? " current" : "";
+        const head = `<div class="stage-head"><span class="stage-name"><span class="dot"></span>${env}</span>${current ? '<span class="tag-here">You are here</span>' : ""}</div>`;
+        if (b === undefined) {
+          return `<article class="stage empty" style="--c:${color(env)}">${head}<span class="empty-note">Loading…</span></article>`;
+        }
+        if (!b) {
+          return `<article class="stage empty" style="--c:${color(env)}">${head}<span class="empty-note">Nothing deployed yet</span></article>`;
+        }
+        const later = next ? new Set(next.features) : null;
+        const pills = b.features
+          .map((f) => `<span class="pill${later && !later.has(f) ? " new" : ""}">${esc(f)}</span>`)
+          .join("");
+        const commit = b.commitUrl
+          ? `<a href="${esc(b.commitUrl)}" target="_blank" rel="noopener"><code>${esc(short(b.commit))}</code></a>`
+          : `<code>${esc(short(b.commit))}</code>`;
+        return `<article class="stage${current}" style="--c:${color(env)}">
+          ${head}
+          <div class="stage-version">${esc(b.version)}</div>
+          <dl class="rows">
+            <div><dt>Commit</dt><dd>${commit}</dd></div>
+            <div><dt>Built</dt><dd title="${esc(new Date(b.builtAt).toLocaleString())}">${esc(ago(b.builtAt))}</dd></div>
+            <div><dt>Features</dt><dd>${b.features.length}</dd></div>
+          </dl>
+          <div class="pills">${pills}</div>
+        </article>`;
+      }
+
+      function linkLabel(from, to, toName) {
+        if (from === undefined || to === undefined) return ["", ""];
+        if (!from) return ["", "nothing to promote"];
+        if (!to) return ["warn", `not on ${toName} yet`];
+        if (from.commit === to.commit) return ["ok", `${toName} matches`];
+        const toSet = new Set(to.features);
+        const fromSet = new Set(from.features);
+        const waiting = from.features.filter((f) => !toSet.has(f)).length;
+        const extra = to.features.filter((f) => !fromSet.has(f)).length;
+        if (waiting) return ["warn", `${waiting} feature${waiting > 1 ? "s" : ""} waiting for ${toName}`];
+        if (extra) return ["warn", `${toName} has a fix this side lacks`];
+        return ["", "different commit, same features"];
+      }
+
+      function link(from, to, toName) {
+        const [cls, text] = linkLabel(from, to, toName);
+        return `<div class="link" aria-hidden="${text ? "false" : "true"}"><div class="link-inner">
+          <svg class="arrow" viewBox="0 0 100 14" preserveAspectRatio="none"><line x1="2" y1="7" x2="90" y2="7"/><path d="M88 2l6 5-6 5"/></svg>
+          <span class="link-label ${cls}">${esc(text)}</span>
+        </div></div>`;
+      }
+
+      function renderFlow(data) {
+        const [d, s, p] = ENVS.map((e) => data[e]);
+        $("flow").innerHTML =
+          stageCard("develop", d, s) +
+          link(d, s, "staging") +
+          stageCard("staging", s, p) +
+          link(s, p, "production") +
+          stageCard("production", p, null);
+      }
+
+      async function load(env) {
+        if (env === me.env) return me;
+        try {
+          const res = await fetch(`../${env}/version.json`, { cache: "no-store" });
+          return res.ok ? await res.json() : null;
+        } catch {
+          return null;
+        }
+      }
+
+      renderHero();
+      renderFlow({});
+      Promise.all(ENVS.map(load)).then((all) => {
+        renderFlow(Object.fromEntries(ENVS.map((e, i) => [e, all[i]])));
+      });
+    </script>
+  </body>
+</html>

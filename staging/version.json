@@ -1,0 +1,11 @@
+{
+  "env": "staging",
+  "version": "v1.0.0-rc.1-staging",
+  "commit": "a06905171cb35bb64a5736ec96eab529c879b9c7",
+  "commitUrl": "https://github.com/thanhquang2004/release-flow-lab/commit/a06905171cb35bb64a5736ec96eab529c879b9c7",
+  "builtAt": "2026-12-02T08:48:04.383Z",
+  "features": [
+    "Home page",
+    "Login"
+  ]
+}

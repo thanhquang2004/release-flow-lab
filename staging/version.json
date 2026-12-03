@@ -1,11 +1,11 @@
 {
   "env": "staging",
-  "version": "v1.0.0-rc.1-staging",
-  "commit": "a06905171cb35bb64a5736ec96eab529c879b9c7",
-  "commitUrl": "https://github.com/thanhquang2004/release-flow-lab/commit/a06905171cb35bb64a5736ec96eab529c879b9c7",
-  "builtAt": "2026-12-02T08:48:04.383Z",
+  "version": "v1.0.0-rc.2-staging",
+  "commit": "981cca131fd045fae4daa8a1dfc0ef497bbeae96",
+  "commitUrl": "https://github.com/thanhquang2004/release-flow-lab/commit/981cca131fd045fae4daa8a1dfc0ef497bbeae96",
+  "builtAt": "2026-12-03T07:06:25.923Z",
   "features": [
     "Home page",
-    "Login"
+    "Login (button fixed)"
   ]
 }

@@ -1,0 +1,11 @@
+{
+  "env": "production",
+  "version": "v1.0.0-prod",
+  "commit": "981cca131fd045fae4daa8a1dfc0ef497bbeae96",
+  "commitUrl": "https://github.com/thanhquang2004/release-flow-lab/commit/981cca131fd045fae4daa8a1dfc0ef497bbeae96",
+  "builtAt": "2026-12-03T10:09:50.845Z",
+  "features": [
+    "Home page",
+    "Login (button fixed)"
+  ]
+}
